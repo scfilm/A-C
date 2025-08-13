@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>黑洞AI动漫创作系统 · Black Hole Anime Lab</title>
+<meta name="description" content="黑洞AI动漫创作系统：覆盖从企划到合成的200+核心模块，内置一致性提示词锁、全球风格词典、AI图像/视频生成参数与LoRA训练工具，支持Python提示词自动生成、预览与一键导出。" />
+<style>
+  :root{
+    --bg: #05060a;
+    --panel: rgba(15,16,25,.55);
+    --glass: rgba(255,255,255,.06);
+    --text: #ffffff;
+    --muted: #ccd3e0;
+    --accent: #6cf0ff;
+    --accent2: #9a6cff;
+    --ok: #50f0a7;
+    --warn: #ffd45e;
+    --danger: #ff6c8a;
+    --shadow: 0 10px 40px rgba(0,0,0,.55);
+    --radius: 14px;
+    --border: 1px solid rgba(255,255,255,.08);
+    --blur: blur(10px);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC","Hiragino Sans GB","Microsoft YaHei", "Helvetica Neue", Arial, "Noto Sans CJK SC", sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; background: radial-gradient(1200px 600px at 75% 20%, #0a0b12 0%, #070812 40%, #05060a 70%, #04050a 100%) fixed; color:var(--text); font-family:var(--sans); letter-spacing:.2px}
+  body{margin:0; overflow-x:hidden}
+  canvas#stars{position:fixed; inset:0; z-index:-2}
+  .blackhole{
+    position:fixed; width:80vmin; height:80vmin; left:50%; top:35%;
+    transform: translate(-50%,-50%);
+    border-radius:50%;
+    background:
+      radial-gradient(closest-side, rgba(0,0,0,.95), rgba(0,0,0,.85) 60%, transparent 70%),
+      radial-gradient(closest-side, rgba(156,108,255,.25), transparent 60%),
+      conic-gradient(from 0deg, rgba(156,108,255,.18), rgba(108,240,255,.18), rgba(156,108,255,.18));
+    filter: blur(1px) saturate(105%);
+    animation: swirl 16s linear infinite;
+    mix-blend-mode: screen;
+    pointer-events:none; z-index:-1;
+  }
+  @keyframes swirl{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  header{
+    position:sticky; top:0; backdrop-filter: blur(16px);
+    background: linear-gradient(180deg, rgba(5,6,10,.75), rgba(5,6,10,.35) 70%, transparent 100%);
+    border-bottom: var(--border);
+    z-index:3;
+  }
+  .wrap{max-width:1240px; margin:0 auto; padding:18px 20px}
+  .brand{display:flex; align-items:center; gap:14px}
+  .logo{
+    width:40px; height:40px; border-radius:50%;
+    background: radial-gradient(circle at 35% 35%, #6cf0ff 0 20%, #9a6cff 55%, transparent 62%),
+                radial-gradient(circle at 60% 60%, #9a6cff 0 25%, transparent 30%);
+    box-shadow: 0 0 20px #6cf0ff55, 0 0 40px #9a6cff33, inset 0 0 25px #000;
+  }
+  h1{margin:0; font-size:20px; letter-spacing:.6px; font-weight:700}
+  .sub{font-size:12px; color:var(--muted)}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:16px}
+  .controls{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .chip{
+    background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+    border: var(--border); border-radius: 999px; padding:8px 12px; color:var(--text);
+    box-shadow: var(--shadow);
+  }
+  .search{
+    min-width:280px; flex:1; display:flex; align-items:center; gap:10px;
+    background: var(--glass); border: var(--border); border-radius: 999px; padding:10px 14px;
+  }
+  .search input{
+    flex:1; background:transparent; border:0; outline:0; color:var(--text); font-size:14px;
+  }
+  .sliders{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+  .slider{display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:var(--border); background:var(--glass)}
+  .slider label{font-size:12px; color:var(--muted)}
+  input[type=range]{accent-color: var(--accent); width:128px}
+  main{padding:24px 20px; margin:0 auto; max-width:1240px}
+  .hint{color:var(--muted); font-size:13px; margin:8px 0 18px}
+  .grid{
+    display:grid; gap:14px;
+    grid-template-columns: repeat( auto-fill, minmax(220px, 1fr) );
+  }
+  .card{
+    position:relative; border-radius: var(--radius); background: var(--panel); border: var(--border);
+    padding:16px; cursor:pointer; transition:.18s transform, .18s box-shadow, .18s background;
+    box-shadow: var(--shadow);
+  }
+  .card:hover{transform: translateY(-2px); box-shadow: 0 12px 50px rgba(108,240,255,.15)}
+  .card h3{margin:0 0 10px; font-size:16px; color: var(--accent)}
+  .card p{margin:0; font-size:12px; color:var(--text); line-height:1.5}
+  .tag{position:absolute; top:10px; right:12px; font-size:11px; color:#b9c3d4; background:rgba(255,255,255,.05); padding:4px 8px; border-radius:999px; border:var(--border)}
+  .count{margin:12px 0 20px; font-size:12px; color:var(--muted)}
+  .modal{position:fixed; inset:0; display:none; place-items:center; padding:24px; z-index:10; background:rgba(0,0,0,.35); backdrop-filter: blur(8px)}
+  .modal.show{display:grid}
+  .panel{
+    width:min(1120px, 96vw); max-height:92vh; overflow:hidden auto; border-radius:20px;
+    background: linear-gradient(180deg, rgba(20,20,26,.9), rgba(12,12,18,.86));
+    border: var(--border); box-shadow: 0 30px 120px rgba(0,0,0,.6);
+  }
+  .panel header{position:sticky; top:0; background:transparent; border-bottom:var(--border)}
+  .ph{display:flex; align-items:start; justify-content:space-between; gap:14px; padding:18px 20px}
+  .ph .ttl{display:flex; flex-direction:column; gap:6px}
+  .ph h2{margin:0; font-size:20px}
+  .ph p{margin:0; font-size:12px; color:var(--muted)}
+  .close{background:transparent; border:var(--border); color:var(--text); border-radius:12px; padding:8px 10px; cursor:pointer}
+  .body{display:grid; gap:16px; grid-template-columns: 1.1fr .9fr; padding:16px 20px 24px}
+  @media (max-width: 980px){ .body{grid-template-columns: 1fr} }
+  .section{border:var(--border); background:var(--panel); border-radius:16px; padding:14px; box-shadow:var(--shadow)}
+  .section h4{margin:4px 0 12px; font-size:14px; letter-spacing:.3px}
+  .row{display:flex; flex-wrap:wrap; gap:10px}
+  .row .field{flex:1 1 200px; display:flex; flex-direction:column; gap:6px}
+  .label{font-size:12px; color:var(--muted)}
+  select, textarea, input[type=text], input[type=number], input[type=password], input[type=url]{
+    width:100%; background:rgba(255,255,255,.04); border:var(--border); border-radius:12px; padding:10px 12px; color:var(--text); outline:none; font-size:14px
+  }
+  textarea{min-height:120px; resize:vertical}
+  .kvs{display:flex; flex-wrap:wrap; gap:8px}
+  .kv{display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.03); border:var(--border); font-size:12px}
+  .btns{display:flex; flex-wrap:wrap; gap:10px}
+  button.btn{
+    border:var(--border); border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+    color:var(--text); padding:10px 14px; cursor:pointer; box-shadow:var(--shadow)
+  }
+  button.btn.primary{border-color: rgba(108,240,255,.4); box-shadow: 0 10px 30px rgba(108,240,255,.18)}
+  .codebox{position:relative}
+  .toolbar{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px}
+  .toolbar .btns{gap:8px}
+  pre{background:rgba(0,0,0,.35); border:var(--border); border-radius:12px; padding:14px; overflow:auto; font-family:var(--mono); font-size:12.8px; line-height:1.65}
+  code{white-space:pre}
+  .preview{display:flex; flex-direction:column; gap:10px}
+  .output{
+    background:rgba(0,0,0,.35); border:var(--border); border-radius:12px; padding:14px; min-height:180px; font-size:14px; line-height:1.6; color:#e5f7ff
+  }
+  .notice{font-size:12px; color:var(--muted)}
+  .badge{font-size:11px; color:#b9c3d4; padding:4px 8px; border-radius:999px; border:var(--border); background:rgba(255,255,255,.05)}
+  .footer{padding:12px 20px; color:var(--muted); font-size:12px; border-top:var(--border)}
+  *::-webkit-scrollbar{height:10px;width:10px}
+  *::-webkit-scrollbar-track{background:rgba(255,255,255,.05)}
+  *::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#6cf0ff55,#9a6cff55); border-radius:999px}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="blackhole" aria-hidden="true"></div>
+<header>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>黑洞AI动漫创作系统</h1>
+          <div class="sub">从企划到合成的 200+ 个核心模块 · 一致性提示词锁 · 全球风格词典 · LoRA 训练工具 · 预览 & 一键导出</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="search" title="搜索模块名称 / 关键词">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 21l-4.2-4.2M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" stroke="currentColor" stroke-width="1.6" opacity=".7"/></svg>
+          <input id="q" placeholder="搜索模块，例如：分镜/设定集/色脚本/LoRA/一致性…" />
+        </div>
+        <div class="sliders">
+          <div class="slider"><label>爆款倾向</label><input id="virality" type="range" min="0" max="100" value="70" /></div>
+          <div class="slider"><label>经典剧作倾向</label><input id="classic" type="range" min="0" max="100" value="70" /></div>
+          <div class="chip" id="balanceChip" style="cursor:pointer" title="智能平衡（将两者归一化）">智能平衡：开</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <div class="hint">小贴士：本系统按动漫生产流程排布模块，提供脚本/分镜/美术/动画/合成/声音全链路工具。新增“<b>一致性锁</b>”：保持人物/场景/风格跨镜头一致（每次只微调<b>一个词</b>、固定 seed/镜头名/相机参数），并内置 <b>LoRA</b> 训练模板。默认风格词含：画面真实感、光影质感、色调柔和、人物真实性、印度古代风格词汇（如 Ajanta murals / Madhubani / Pattachitra / Rajput miniature / Chola bronze / Dravidian temple motifs）。</div>
+    <div class="count"><span id="count">共 200+ 个模块</span></div>
+    <div class="grid" id="grid" role="list"></div>
+  </div>
+</main>
+
+<!-- Modal -->
+<div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="panel">
+    <header>
+      <div class="ph">
+        <div class="ttl">
+          <h2 id="toolTitle">模块名称</h2>
+          <p id="toolDesc">模块说明</p>
+          <div class="kvs" id="toolTags"></div>
+        </div>
+        <button class="close" id="closeModal">关闭</button>
+      </div>
+    </header>
+    <div class="body">
+      <!-- 左侧：参数 -->
+      <div class="section">
+        <h4>模块参数 & 创作导向</h4>
+        <div class="row">
+          <div class="field">
+            <div class="label">类型（可选）</div>
+            <select id="genre">
+              <option>剧情</option><option>悬疑</option><option>犯罪</option><option>科幻</option>
+              <option>喜剧</option><option>爱情</option><option>家庭</option><option>历史/古装</option>
+              <option>动作</option><option>冒险</option><option>奇幻</option><option>惊悚</option>
+              <option>纪录</option><option>动画</option><option>恐怖</option><option>战争</option>
+              <option>音乐</option><option>体育</option><option>传记</option><option>西部</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">目标平台</div>
+            <select id="platform">
+              <option>Bilibili</option><option>抖音短剧</option><option>番茄平台</option><option>YouTube</option>
+              <option>流媒体长剧</option><option>院线电影</option><option>电影节/艺术片</option>
+              <option>Netflix</option><option>Amazon Prime</option><option>Disney+</option><option>HBO</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">篇幅/时长</div>
+            <select id="length">
+              <option>短剧（1-3分钟/集）</option>
+              <option>微短剧（5-10分钟/集）</option>
+              <option>院线长片（90-120分钟）</option>
+              <option>OVA/短片（<30分钟）</option>
+              <option>迷你剧（6-12集）</option>
+              <option>常规剧（24-36集）</option>
+              <option>超长剧（50+集）</option>
+              <option>互动剧（分支叙事）</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">受众/分级</div>
+            <select id="audience">
+              <option>大众（PG-12）</option><option>青年向（PG-13）</option><option>成人向（PG-16）</option>
+              <option>家庭向（G）</option><option>儿童向</option><option>女性向</option><option>男性向</option>
+              <option>LGBTQ+</option><option>国际观众</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">参考&对标作品（可选，多部用“、”隔开）</div>
+            <input id="references" type="text" placeholder="例如：新海诚风格、今敏分镜、敦煌变文、佛教本生故事…" />
+          </div>
+          <div class="field">
+            <div class="label">文化/地域适配（可选）</div>
+            <input id="culture" type="text" placeholder="例如：中国大陆、日本、韩国、欧美、印度…" />
+          </div>
+        </div>
+
+        <!-- 一致性 / AI 生成参数 -->
+        <div class="row" style="margin-top:8px">
+          <div class="field">
+            <div class="label">角色卡 / 一致性锁（每行：角色名|代号|核心提示词）</div>
+            <textarea id="charCards" placeholder="例如：\n林青|CHAR_LQ|short black bob hair, school uniform, gentle gaze\n父亲|CHAR_FTH|middle-aged, worn jacket, grease-stained hands"></textarea>
+          </div>
+          <div class="field">
+            <div class="label">场景锚点（每行：场景名|代号|核心提示词）</div>
+            <textarea id="sceneAnchors" placeholder="例如：\n老茶馆|SCN_TEA|wooden lattice window, dusty sunbeams, porcelain cups\n城市天台|SCN_ROOF|neon skyline, wind, billboard lights"></textarea>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field">
+            <div class="label">通用风格词汇（默认含：真实感/光影质感/色调柔和/人物真实性/印度古代风格词汇）</div>
+            <textarea id="styleTokens" placeholder="cinematic lighting, soft color grading, cel shading, anime key art, Ajanta cave murals, Madhubani motifs, Rajput miniature ornament, Pattachitra lines, Chola bronze sheen, Dravidian temple relief, Dunhuang mural palette"></textarea>
+          </div>
+          <div class="field">
+            <div class="label">负面提示词</div>
+            <textarea id="negTokens" placeholder="lowres, blurry, extra fingers, bad hands, deformed, watermark, jpeg artifacts, overexposed, underexposed"></textarea>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field">
+            <div class="label">生成介质</div>
+            <select id="mediaType">
+              <option>图像</option><option>视频</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">分辨率（WxH）</div>
+            <input id="resolution" type="text" placeholder="768x1152" />
+          </div>
+          <div class="field">
+            <div class="label">帧率（视频）</div>
+            <input id="fps" type="text" placeholder="24" />
+          </div>
+          <div class="field">
+            <div class="label">时长（视频，秒）</div>
+            <input id="duration" type="number" placeholder="5" />
+          </div>
+          <div class="field">
+            <div class="label">镜头编号前缀</div>
+            <input id="shotPrefix" type="text" placeholder="SH" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <div class="field">
+            <div class="label">输入素材（可选）</div>
+            <textarea id="material" placeholder="粘贴梗概/设定稿/分镜片段/美术参考等；留空也可直接生成。"></textarea>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <div class="kvs">
+            <div class="kv"><span class="badge">爆款倾向</span><span id="kvVir">70</span></div>
+            <div class="kv"><span class="badge">经典剧作倾向</span><span id="kvCla">70</span></div>
+            <div class="kv"><span class="badge">温度(自动)</span><span id="kvTmp">0.70</span></div>
+            <div class="kv"><span class="badge">结构约束(自动)</span><span id="kvStr">0.70</span></div>
+            <div class="kv"><span class="badge">创意自由度(自动)</span><span id="kvCre">0.50</span></div>
+          </div>
+        </div>
+
+        <div class="btns" style="margin-top:10px">
+          <button class="btn primary" id="regen">刷新 Python 提示词</button>
+        </div>
+      </div>
+
+      <!-- 右侧：代码与预览 -->
+      <div class="section codebox">
+        <div class="toolbar">
+          <div class="kvs">
+            <span class="badge">Python 提示词代码</span>
+          </div>
+          <div class="btns">
+            <button class="btn" id="copyBtn">复制代码</button>
+            <button class="btn" id="dlPyBtn">下载 .py</button>
+            <button class="btn" id="dlTxtBtn">导出提示词 .txt</button>
+            <button class="btn" id="dlConsBtn">下载一致性配置 .json</button>
+            <button class="btn" id="dlLoraBtn">下载 LoRA 配置 .toml</button>
+          </div>
+        </div>
+        <pre><code id="pyCode"></code></pre>
+      </div>
+
+      <div class="section preview">
+        <div class="toolbar">
+          <div class="kvs"><span class="badge">预览 · 可离线模拟 / 可接入大模型</span></div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <div class="label">是否使用在线大模型（勾选后需填 API）</div>
+            <select id="useOnline">
+              <option>否（本地模拟）</option>
+              <option>是（调用兼容 OpenAI 的接口）</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="label">API Endpoint</div>
+            <input id="endpoint" type="url" placeholder="https://api.openai.com/v1/chat/completions" />
+          </div>
+          <div class="field">
+            <div class="label">Model</div>
+            <input id="model" type="text" placeholder="gpt-4o-mini（示例，可改）" />
+          </div>
+          <div class="field">
+            <div class="label">API Key（仅保存在本机）</div>
+            <input id="apikey" type="password" placeholder="sk-************************" />
+          </div>
+        </div>
+        <div class="btns">
+          <button class="btn primary" id="runPreview">生成预览</button>
+          <button class="btn" id="clearPreview">清空</button>
+        </div>
+        <div class="notice">说明：开启“在线模型”需自备 API，可能受 CORS 限制；如报错可在你自己的后端代理转发。若不使用在线模型，将使用本地模拟器输出结构草稿（含一致性与LoRA训练字段）。</div>
+        <div class="output" id="preview"></div>
+      </div>
+    </div>
+    <div class="footer">
+      黑洞AI动漫创作系统 · 仅供创作研究使用。请注意合规与版权。© 优化版
+    </div>
+  </div>
+</div>
+
+<script>
+/* 星场背景 */
+(function starfield(){
+  const c = document.getElementById('stars');
+  const ctx = c.getContext('2d');
+  let w, h, stars;
+  function reset(){
+    w = c.width = window.innerWidth;
+    h = c.height = window.innerHeight;
+    stars = Array.from({length: Math.min(400, Math.floor(w*h/4000))}, () => ({
+      x: Math.random()*w,
+      y: Math.random()*h,
+      r: Math.random()*1.2+0.2,
+      a: Math.random()*1,
+      v: Math.random()*0.02+0.005
+    }));
+  }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const s of stars){
+      s.a += s.v;
+      const glow = (Math.sin(s.a)+1)/2*0.7+0.2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(150,230,255,${0.35*glow})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', reset);
+  reset(); draw();
+})();
+
+/* 数据：严格按动漫生产流程排序 */
+const MODULES = [
+  // 0. 企划阶段
+  ["项目立项与定位","目标受众、档期、核心卖点与预算级别判定","企划"],
+  ["题材风口评估","平台与周期的题材窗口与风险窗口","企划"],
+  ["受众画像/分层","细分人群、动机、触点与敏感点","企划"],
+  ["竞品/对标拆解","对比风格/节奏/留存曲线与物料策略","企划"],
+  ["母题与核心陈述","主题与反陈述的张力平衡","企划"],
+  ["类型混搭可行性","类型融合与调性风险评估","企划"],
+  ["企划书生成","摘要、预算、人员配置与排期草案","企划"],
+
+  // 1. 全球风格词典（风格研究）
+  ["日本动画流派词典","赛璐璐/写实系/写意/纸片化/夸张表演等","风格研究"],
+  ["欧美动画风格手册","卡通渲染/低多边形/停格质感/西式夸张","风格研究"],
+  ["国漫/水墨/新中式","线条/留白/墨色/敦煌变文/佛教本生故事","风格研究"],
+  ["印度古代风格词汇","Ajanta/Madhubani/Pattachitra/Rajput/Chola/Dravidian","风格研究"],
+  ["色彩与调色语汇库","冷暖互补、低饱和护眼、主题色锚点","风格研究"],
+  ["镜头语言词典","镜头类型/焦段/运动/分镜符号","风格研究"],
+
+  // 2. 世界观与设定
+  ["世界观工坊","空间/时间/社会结构/科技与资源体系","设定"],
+  ["文化元素整合","地域/宗教/民俗/服饰/饮食/礼仪","设定"],
+  ["职业与工艺考据","专业流程/术语/动作真实度校验","设定"],
+  ["生态与物种设定","动植物/地貌/气候/演化逻辑","设定"],
+  ["设定集索引","角色/服装/道具/场景/图标统一规范","设定"],
+
+  // 3. 剧本/叙事
+  ["一句话高概念","钩子/反差/可传播卖点","剧本"],
+  ["三幕/八序列落位","节拍点/转折/因果闭环","剧本"],
+  ["故事梗概与小纲","段落梗概与电梯陈述","剧本"],
+  ["冲突与反转设计","信息差/红鲱鱼/误导与回收","剧本"],
+  ["角色弧线设计","致命缺陷/成长里程碑/外在化","剧本"],
+  ["对话与子文本","自然台词/笑点泪点触发/节奏控制","剧本"],
+
+  // 4. 角色设定（角色卡）
+  ["主角角色卡","欲望/伤口/价值观/视觉锚点/口头禅","角色"],
+  ["配角群像与功能","盟友/对手/对照/记忆点","角色"],
+  ["反派动机与压迫机制","反派伦理/目标/控制变量","角色"],
+  ["角色Turnaround/表情集","正侧背/五官比例/表情体系","角色"],
+  ["角色服装表","季节/场景/任务/颜色编码","角色"],
+
+  // 5. 美术设定（Settei）
+  ["道具表与用法","携带/使用/破损/象征","美术"],
+  ["场景/空间结构图","平面/立面/动线/层级","美术"],
+  ["背景风格基准","笔触/纹理/材质/光影规则","美术"],
+  ["材质/纹样库","衣料/木石金属/图腾纹样","美术"],
+  ["视觉母题板","主题符号/颜色/构图","美术"],
+
+  // 6. 色彩与光影
+  ["色指定表（ColorScript）","场景主色/辅色/对比/氛围","色彩"],
+  ["光源/时间设定","主光/辅光/背光/时间段","色彩"],
+  ["调色规范","对比度/饱和/胶片风味/护眼标准","色彩"],
+
+  // 7. 分镜与镜头
+  ["分镜脚本生成","镜头编号/景别/运动/台词/时长","分镜"],
+  ["镜头节奏与情绪曲线","张弛分布/呼吸点/高潮位","分镜"],
+  ["场景过渡与蒙太奇","视觉转场/音桥/隐喻","分镜"],
+  ["相机参数库","焦段/光圈/快门/运动轨迹","分镜"],
+
+  // 8. 资产与命名
+  ["素材与命名规范","镜头/角色/场景/版本/种子规则","资产"],
+  ["镜头清单与场号表","场号/镜头号/页码/时间码","资产"],
+  ["一致性检查清单","角色/场景/风格/道具/色彩一致性","资产"],
+
+  // 9. 动画流程
+  ["Layout布置","构图/走位/关键姿态/摄位","动画"],
+  ["原画（Key Animation）","关键姿态/夸张/路径/时间控制","动画"],
+  ["作监修正","比例/透视/风格统一","动画"],
+  ["中割/中间帧","流畅性/缓入缓出/弧线规律","动画"],
+  ["清稿与描线","线质/稳定/上色前规范","动画"],
+  ["上色与影阶","固有色/投影/轮廓光/特效通道","动画"],
+  ["2D FX 特效","火/烟/雨/能量/速度线","动画"],
+
+  // 10. 背景与场景
+  ["背景分层与景深","前中后景/大气透视/雾化","背景"],
+  ["景别与尺度控制","空间层级与人物关系","背景"],
+
+  // 11. 合成与后期
+  ["合成流程","通道/混合/叠加/模糊/发光/色偏校正","合成"],
+  ["运动模糊与相机抖动","速度感/真实感","合成"],
+  ["Deflicker/降噪","视频一致性/频闪修复","合成"],
+
+  // 12. 声音
+  ["配乐动机板","主题/和声/音色/速度/动机","声音"],
+  ["音效与拟音","脚步/衣褶/风雨火电","声音"],
+  ["配音台本与Casting","角色声线/停连/情绪指示","声音"],
+  ["混音/响度与交付","LUFS标准/分轨/母带","声音"],
+
+  // 13. 剪辑与交付
+  ["试片与留存曲线","节奏/掉点/回弹与优化","交付"],
+  ["字幕与本地化","多语种/排版/断行与文化适配","交付"],
+  ["导出与规范","分辨率/码率/封装/命名","交付"],
+
+  // 14. 宣发与发行
+  ["PV/预告脚本","镜头钩子/金句/节奏/片尾卡","发行"],
+  ["海报KV与文案","一句话卖点/视觉锚点/CTA","发行"],
+  ["平台适配（B站/抖音/番茄）","封面/开头3秒/算法友好","发行"],
+  ["宣发排期与预算","物料清单/投放/ROI预估","发行"],
+
+  // 15. 制片与项目管理
+  ["预算粗估与分配","人天/镜头难度/资产成本","制片"],
+  ["风险评估矩阵","技术/内容/资源/时间","制片"],
+  ["制作时间线/Gantt","从前期到上线的关键路径","制片"],
+  ["版本与变更管理","命名/里程碑/回滚/纪要","制片"],
+
+  // 16. 合规
+  ["内容合规与敏感点","地区政策/平台规范/替代表达","合规"],
+  ["版权相似度扫描","避免侵权/可用性判断","合规"],
+
+  // 17. AI 一致性与提示词
+  ["角色一致性锁","固定角色代号/外观/服饰/口头禅","AI一致性"],
+  ["场景锚点与风格锚点","固定场景/光影/色调/纹样","AI一致性"],
+  ["种子与相机参数锁","固定 seed/焦段/视角/仅单词级微调","AI一致性"],
+  ["负面提示词库","常见瑕疵屏蔽/质量保障","AI一致性"],
+  ["ControlNet/IP-Adapter规划","骨骼/深度/法线/参考图一致性","AI一致性"],
+
+  // 18. LoRA / DreamBooth / TI
+  ["数据集准备与清洗","采集/去重/裁切/打标/caption","LoRA"],
+  ["Caption规范与tag策略","人物/服装/场景/风格多标签","LoRA"],
+  ["训练配置生成（kohya_ss）","网络维度/学习率/epoch/混合精度","LoRA"],
+  ["合并/剪枝/量化与测试","模型合并/精度-速度取舍","LoRA"],
+  ["文本反演/触发词","TI/触发词/权重控制","LoRA"],
+
+  // 19. 视频生成（AnimateDiff等）
+  ["镜头级视频提示词","分镜到视频提示词映射","视频"],
+  ["运动一致性策略","latent一致性/光照/色彩/道具/服饰","视频"],
+  ["Invoke/ComfyUI工作流模板","SDXL+AnimateDiff+ControlNet组合","视频"],
+
+  // 20. 管理决策（与剧本/制作联动）
+  ["SWOT分析项目评估","优势/弱点/机会/威胁","管理决策"],
+  ["PESTLE环境扫描","外部因素对项目影响","管理决策"],
+  ["Kano受众分析","基础/期望/兴奋特征","管理决策"],
+  ["RACI责任矩阵","角色分工/协同","管理决策"],
+  ["PDCA循环迭代","计划-执行-检查-行动","管理决策"]
+];
+
+const TAGDICT = {
+  "企划":["受众","风口","母题","定位","预算","档期","竞品","卖点","ROI"],
+  "风格研究":["日本","欧美","国漫","印度古代","色彩","镜头","词典","语汇","符号"],
+  "设定":["世界观","文化","职业","生态","设定集","考据","规范"],
+  "剧本":["三幕","节拍","梗概","反转","弧线","对话","钩子","因果"],
+  "角色":["角色卡","欲望","缺陷","群像","反派","服装","表情","Turnaround"],
+  "美术":["道具","空间","背景","材质","纹样","母题","Settei"],
+  "色彩":["色指定","光源","调色","氛围"],
+  "分镜":["分镜","镜头","节奏","转场","相机","焦段","蒙太奇"],
+  "资产":["命名","一致性","镜头清单","场号","版本"],
+  "动画":["Layout","原画","作监","中割","清稿","上色","2D FX"],
+  "背景":["分层","景深","尺度","空间"],
+  "合成":["合成","运动模糊","Deflicker","降噪","后期"],
+  "声音":["配乐","音效","拟音","配音","混音","响度"],
+  "交付":["试片","留存","字幕","本地化","导出"],
+  "发行":["PV","海报","文案","平台","排期","预算"],
+  "制片":["预算","风险","时间线","版本","变更","Gantt"],
+  "合规":["审查","敏感","版权","相似度","政策","替代"],
+  "AI一致性":["角色锁","场景锚点","风格锚点","Seed","相机","负面词","ControlNet","IP-Adapter"],
+  "LoRA":["数据集","Caption","训练","合并","剪枝","量化","文本反演","触发词"],
+  "视频":["AnimateDiff","一致性","ComfyUI","工作流","fps","时长"],
+  "管理决策":["SWOT","PESTLE","Kano","RACI","PDCA","决策"]
+};
+
+/* 绑定元素 */
+const grid = document.getElementById('grid');
+const q = document.getElementById('q');
+const virality = document.getElementById('virality');
+const classic = document.getElementById('classic');
+const balanceChip = document.getElementById('balanceChip');
+const count = document.getElementById('count');
+const modal = document.getElementById('modal');
+const closeModal = document.getElementById('closeModal');
+const toolTitle = document.getElementById('toolTitle');
+const toolDesc = document.getElementById('toolDesc');
+const toolTags = document.getElementById('toolTags');
+const genre = document.getElementById('genre');
+const platform = document.getElementById('platform');
+const lengthSel = document.getElementById('length');
+const audience = document.getElementById('audience');
+const references = document.getElementById('references');
+const culture = document.getElementById('culture');
+const charCards = document.getElementById('charCards');
+const sceneAnchors = document.getElementById('sceneAnchors');
+const styleTokens = document.getElementById('styleTokens');
+const negTokens = document.getElementById('negTokens');
+const mediaType = document.getElementById('mediaType');
+const resolution = document.getElementById('resolution');
+const fps = document.getElementById('fps');
+const duration = document.getElementById('duration');
+const shotPrefix = document.getElementById('shotPrefix');
+const material = document.getElementById('material');
+const kvVir = document.getElementById('kvVir');
+const kvCla = document.getElementById('kvCla');
+const kvTmp = document.getElementById('kvTmp');
+const kvStr = document.getElementById('kvStr');
+const kvCre = document.getElementById('kvCre');
+const pyCode = document.getElementById('pyCode');
+const regen = document.getElementById('regen');
+const copyBtn = document.getElementById('copyBtn');
+const dlPyBtn = document.getElementById('dlPyBtn');
+const dlTxtBtn = document.getElementById('dlTxtBtn');
+const dlConsBtn = document.getElementById('dlConsBtn');
+const dlLoraBtn = document.getElementById('dlLoraBtn');
+const useOnline = document.getElementById('useOnline');
+const endpoint = document.getElementById('endpoint');
+const model = document.getElementById('model');
+const apikey = document.getElementById('apikey');
+const runPreview = document.getElementById('runPreview');
+const clearPreview = document.getElementById('clearPreview');
+const preview = document.getElementById('preview');
+
+let BALANCED = true;
+let CURRENT;
+
+balanceChip.addEventListener('click', ()=>{
+  BALANCED = !BALANCED;
+  balanceChip.textContent = `智能平衡：${BALANCED?'开':'关'}`;
+  updateKV();
+});
+[q, virality, classic].forEach(el=> el.addEventListener('input', ()=>{
+  renderGrid();
+  updateKV();
+}));
+
+function updateKV(){
+  let v = +virality.value, c = +classic.value;
+  if(BALANCED){
+    const sum = Math.max(1, v+c);
+    v = Math.round(v/sum*100);
+    c = Math.round(c/sum*100);
+  }
+  kvVir.textContent = v;
+  kvCla.textContent = c;
+  const temp = (0.35 + 0.65*(v/100)).toFixed(2);
+  const struct = (0.35 + 0.65*(c/100)).toFixed(2);
+  const cre = (0.20 + 0.80*(v/100)).toFixed(2);
+  kvTmp.textContent = temp;
+  kvStr.textContent = struct;
+  kvCre.textContent = cre;
+  return {v, c, temp: +temp, struct: +struct, cre: +cre};
+}
+
+function renderGrid(){
+  const kw = (q.value||'').trim().toLowerCase();
+  const list = MODULES.filter(([name,desc,cat])=>{
+    const hay = `${name} ${desc} ${cat} ${(TAGDICT[cat]||[]).join(' ')}`.toLowerCase();
+    return hay.includes(kw);
+  });
+  grid.innerHTML = '';
+  list.forEach(([name,desc,cat], idx)=>{
+    const card = document.createElement('button');
+    card.className = 'card';
+    card.setAttribute('role','listitem');
+    card.innerHTML = `
+      <div class="tag">${cat}</div>
+      <h3>${name}</h3>
+      <p>${desc}</p>
+    `;
+    card.addEventListener('click', ()=> openTool({id: idx, name, desc, cat}));
+    grid.appendChild(card);
+  });
+  count.textContent = `共 ${list.length} 个模块（总 ${MODULES.length}）`;
+}
+renderGrid(); updateKV();
+
+function openTool(mod){
+  CURRENT = mod;
+  toolTitle.textContent = mod.name;
+  toolDesc.textContent = mod.desc;
+  toolTags.innerHTML = (TAGDICT[mod.cat]||[]).slice(0,5).map(t=>`<span class="badge">${t}</span>`).join('');
+  modal.classList.add('show');
+
+  // 恢复缓存
+  genre.value = localStorage.getItem('genre') || "剧情";
+  platform.value = localStorage.getItem('platform') || "Bilibili";
+  lengthSel.value = localStorage.getItem('length') || "OVA/短片（<30分钟）";
+  audience.value = localStorage.getItem('audience') || "大众（PG-12）";
+  references.value = localStorage.getItem('references') || "";
+  culture.value = localStorage.getItem('culture') || "";
+  charCards.value = localStorage.getItem('charCards') || "";
+  sceneAnchors.value = localStorage.getItem('sceneAnchors') || "";
+  styleTokens.value = localStorage.getItem('styleTokens') || "cinematic lighting, soft color grading, cel shading, anime key art, Ajanta cave murals, Madhubani motifs, Rajput miniature ornament, Pattachitra lines, Chola bronze sheen, Dravidian temple relief, Dunhuang mural palette";
+  negTokens.value = localStorage.getItem('negTokens') || "lowres, blurry, extra fingers, bad hands, deformed, watermark, jpeg artifacts, overexposed, underexposed";
+  mediaType.value = localStorage.getItem('mediaType') || "图像";
+  resolution.value = localStorage.getItem('resolution') || "768x1152";
+  fps.value = localStorage.getItem('fps') || "24";
+  duration.value = localStorage.getItem('duration') || "5";
+  shotPrefix.value = localStorage.getItem('shotPrefix') || "SH";
+  material.value = localStorage.getItem('material') || "";
+  useOnline.value = localStorage.getItem('useOnline') || "否（本地模拟）";
+  endpoint.value = localStorage.getItem('endpoint') || "https://api.openai.com/v1/chat/completions";
+  model.value = localStorage.getItem('model') || "gpt-4o-mini";
+  apikey.value = localStorage.getItem('apikey') || "";
+
+  buildPython();
+  preview.textContent = '';
+}
+
+closeModal.addEventListener('click', ()=> modal.classList.remove('show'));
+[
+  genre, platform, lengthSel, audience, references, culture,
+  charCards, sceneAnchors, styleTokens, negTokens, mediaType,
+  resolution, fps, duration, shotPrefix, material,
+  useOnline, endpoint, model, apikey
+].forEach(el=>{
+  el.addEventListener('input', ()=> localStorage.setItem(el.id, el.value));
+});
+
+regen.addEventListener('click', buildPython);
+
+/* Schema 生成：按类别定制交付项与AI生成位 */
+function defaultSchema(mod){
+  const base = {
+    module: mod.name,
+    stage: mod.cat,
+    goal: "生成清晰、可执行、可落地的阶段产出（含示例与检查清单），并适配AI图像/视频/一致性与LoRA训练。",
+    constraints: [
+      "逻辑自洽、可拍性强、本土化与全球化兼容",
+      "避免陈词滥调，确保文化语境成立、多样性与包容",
+      "所有输出用 UTF-8 JSON；不包含额外解释；给出可复制的模板/参数位"
+    ],
+    ai_generation:{
+      image: {engine:"SDXL(示例)", sampler:"DPM++ 2M", steps:28, cfg:6.5, width:null, height:null, seed:"LOCKED", loras:[], controlnets:[], ip_adapter:false, negative:[]},
+      video: {engine:"AnimateDiff(示例)", fps:null, seconds:null, deflicker:true, motion_consistency:true},
+      prompt_consistency:{
+        character_lock:[], scene_anchors:[], style_tokens:[], negative_tokens:[],
+        rule: "每次仅微调一个词；保留角色/场景/相机/seed不变；命名规范统一"
+      }
+    },
+    naming:{
+      shot_prefix:"", seed_strategy:"角色+场景+镜头号哈希", camera_lock:"focal/aperture/angle"
+    },
+    metrics:{
+      virality_hint:"强钩子、反差、爽点、短视频切片友好",
+      classic_hint:"因果闭环、角色成长、主题母题、伏笔回收",
+      virality_weight: +kvVir.textContent/100,
+      classic_weight: +kvCla.textContent/100,
+      creativity_weight: +kvCre.textContent
+    },
+    deliverables: [],
+    examples: ["示例1: 基于参考风格与角色卡生成分镜+提示词", "示例2: 颜色/光影/道具一致性对照表"],
+    checklists: [
+      "一致性：角色/场景/风格/种子/相机是否锁定？",
+      "逻辑：因果链完整？情绪波形合理？",
+      "可拍性：镜头/动作/预算/合规可执行？"
+    ]
+  };
+
+  const cat = mod.cat;
+  if(cat==="分镜"){
+    base.deliverables = ["分镜表(镜头号/景别/时长)","镜头提示词(含角色锁/场景锚/风格词)","相机参数与seed清单","过渡/蒙太奇设计","节奏曲线图"];
+  } else if(cat==="角色"){
+    base.deliverables = ["角色卡(欲望/伤口/价值观)","外观锚点/服装表","口头禅/行为样","触发词(LoRA/TI)","弧线里程碑"];
+  } else if(cat==="美术"){
+    base.deliverables = ["设定集(道具/空间/图腾)","材质纹样库","背景风格基准","视觉母题板","可拍性备注"];
+  } else if(cat==="色彩"){
+    base.deliverables = ["色指定表","光源/时间设定","调色规范","氛围指南","护眼标准"];
+  } else if(cat==="动画"){
+    base.deliverables = ["Layout关键帧图","原画关键姿态","作监修正单","中割规范","上色影阶表","2D FX清单"];
+  } else if(cat==="背景"){
+    base.deliverables = ["分层PSD/EXR结构","景深/雾化参数","空间尺度表","色彩对照"];
+  } else if(cat==="合成"){
+    base.deliverables = ["合成节点清单","混合模式/发光/模糊参数","Deflicker脚本","降噪参数","交付色彩管理"];
+  } else if(cat==="声音"){
+    base.deliverables = ["配乐动机与主题","音效与拟音表","配音台本","混音会话模板","响度/峰值标准"];
+  } else if(cat==="交付"){
+    base.deliverables = ["试片报告与留存曲线","字幕/本地化包","导出规范(分辨率/码率)","文件命名与版本表"];
+  } else if(cat==="发行"){
+    base.deliverables = ["PV脚本","海报KV文案","平台适配规范","宣发排期与预算","关键物料列表"];
+  } else if(cat==="制片"){
+    base.deliverables = ["预算粗估表","风险矩阵","制作Gantt","版本与变更记录","会议纪要模板"];
+  } else if(cat==="合规"){
+    base.deliverables = ["敏感点清单","替代表达建议","版权相似度报告","平台政策映射","风险备注"];
+  } else if(cat==="AI一致性"){
+    base.deliverables = ["角色一致性锁Profile","场景/风格锚点库","负面词黑名单","seed/相机锁策略","ControlNet/IP-Adapter使用指南"];
+  } else if(cat==="LoRA"){
+    base.deliverables = ["数据集结构与打标规范","训练config .toml","验证基准与对照图","模型合并/剪枝方案","触发词与权重建议"];
+  } else if(cat==="视频"){
+    base.deliverables = ["镜头级视频提示词","AnimateDiff工作流建议","fps/时长/运动一致性策略","Deflicker与降噪方案"];
+  } else if(cat==="管理决策"){
+    base.deliverables = ["SWOT/PESTLE/Kano/RACI/PDCA应用报告","优化策略清单","绩效指标与门槛"];
+  } else if(cat==="风格研究"){
+    base.deliverables = ["风格词典/案例拆解","色彩与镜头语汇","跨文化适配建议","风格混搭风险与回避"];
+  } else if(cat==="企划" || cat==="设定" || cat==="剧本" || cat==="资产"){
+    base.deliverables = ["核心概念列表","受众-卖点映射","对标拆解","执行建议","一致性与可拍性提示"];
+  }
+  return base;
+}
+
+/* Python 提示词生成 */
+function buildPython(){
+  const {v, c, temp, struct, cre} = updateKV();
+  // 解析分辨率
+  let w = 0, h = 0;
+  const r = (resolution.value||"").trim().toLowerCase();
+  const m = r.match(/(\d+)\s*x\s*(\d+)/);
+  if(m){ w = +m[1]; h = +m[2]; }
+
+  const cfg = {
+    genre: genre.value, platform: platform.value, length: lengthSel.value, audience: audience.value,
+    references: references.value, culture: culture.value,
+    mediaType: mediaType.value, resolution: {w, h}, fps: fps.value, duration: duration.value,
+    shotPrefix: shotPrefix.value,
+    charCards: parseLinesKV(charCards.value),
+    sceneAnchors: parseLinesKV(sceneAnchors.value),
+    styleTokens: splitTokens(styleTokens.value),
+    negTokens: splitTokens(negTokens.value),
+    material: material.value
+  };
+
+  const schema = defaultSchema(CURRENT);
+  // 注入 AI生成参数位
+  schema.ai_generation.image.width = w || null;
+  schema.ai_generation.image.height = h || null;
+  schema.ai_generation.video.fps = cfg.mediaType==="视频" ? (parseInt(cfg.fps)||24) : null;
+  schema.ai_generation.video.seconds = cfg.mediaType==="视频" ? (parseFloat(cfg.duration)||5) : null;
+  schema.ai_generation.prompt_consistency.character_lock = cfg.charCards;
+  schema.ai_generation.prompt_consistency.scene_anchors = cfg.sceneAnchors;
+  schema.ai_generation.prompt_consistency.style_tokens = cfg.styleTokens;
+  schema.ai_generation.prompt_consistency.negative_tokens = cfg.negTokens;
+  schema.naming.shot_prefix = cfg.shotPrefix;
+
+  const SYS = [
+    "你是一名华语动漫总导演/总作监与编导合一的系统，熟悉日本/欧美/国漫制作流程、分镜语言、色指定、动画管线（Layout/原画/中割/上色/合成/声音/剪辑）、并精通AI图像/视频生成与LoRA训练。",
+    "必须：严格按用户给定的角色卡/场景锚/风格词/负面词执行提示词一致性策略：每个镜头只微调一个词；固定seed/相机/角色代号/场景代号；保留命名规范与版本号。",
+    "输出以结构化 JSON 为主，包含可复制的提示词模板、参数位（SDXL/ControlNet/IP-Adapter/AnimateDiff），并附一致性检查清单与可拍性建议。",
+    "【爆款倾向】注重强钩子/反差/爽点与切片节奏；【经典倾向】注重因果闭环/人物成长/主题母题；【创意自由度】注重原创变体与跨文化风格融合（含印度古代/敦煌等）。"
+  ].join("\\n");
+
+  const USER = `
+# 任务模块: ${CURRENT.name}
+# 模块说明: ${CURRENT.desc}
+# 创作参数:
+- 类型: ${cfg.genre}
+- 平台: ${cfg.platform}
+- 篇幅/时长: ${cfg.length}
+- 受众/分级: ${cfg.audience}
+- 对标/参考: ${cfg.references||"（无）"}
+- 文化/地域: ${cfg.culture||"（无）"}
+- 媒介: ${cfg.mediaType}
+- 分辨率: ${w}x${h}
+- fps: ${cfg.fps||"（N/A）"}
+- 时长: ${cfg.duration||"（N/A）"} s
+- 镜头前缀: ${cfg.shotPrefix||"SH"}
+- 爆款倾向(0-1): ${(v/100).toFixed(2)}
+- 经典剧作倾向(0-1): ${(c/100).toFixed(2)}
+- 结构约束权重(0-1): ${struct.toFixed(2)}
+- 创意自由度(0-1): ${cre.toFixed(2)}
+- 温度建议(0-1): ${temp.toFixed(2)}
+
+# 一致性锁:
+- 角色卡(数组): ${JSON.stringify(cfg.charCards)}
+- 場景锚点(数组): ${JSON.stringify(cfg.sceneAnchors)}
+- 风格词(数组): ${JSON.stringify(cfg.styleTokens)}
+- 负面词(数组): ${JSON.stringify(cfg.negTokens)}
+
+# 输入素材:
+${(cfg.material||"（无）").replace(/`/g,'\\`').replace(/\\n/g,'\\\\n')}
+
+# 期望输出(JSON):
+${JSON.stringify(schema, null, 2)}
+`.trim();
+
+  const PY = `# -*- coding: utf-8 -*-
+"""
+黑洞AI动漫创作系统 · Python 提示词 (扩展版)
+模块: ${CURRENT.name} | 阶段: ${CURRENT.cat}
+用途: ${CURRENT.desc}
+说明: 将此文件保存为 ${slugify(CURRENT.name)}.py，填好 API Key 后运行。扩展版支持一致性锁与LoRA配置生成。
+依赖: pip install openai
+"""
+import os
+import json
+import asyncio
+from openai import AsyncOpenAI
+
+# ========== 配置 ==========
+API_KEY = os.getenv("OPENAI_API_KEY") or "YOUR_API_KEY_HERE"
+MODEL = os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
+ENDPOINT = os.getenv("OPENAI_BASE") or "https://api.openai.com/v1"
+
+# ========== 提示词 ==========
+SYSTEM_PROMPT = """${SYS.replace(/"/g, '\\"')}"""
+USER_PROMPT = r"""${USER.replace(/"/g, '\\"')}"""
+
+# ========== 异步调用 ==========
+async def generate(system: str, user: str, model: str = MODEL, temperature: float = ${temp}):
+    client = AsyncOpenAI(base_url=ENDPOINT, api_key=API_KEY)
+    response = await client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user}
+        ],
+        temperature=temperature,
+        top_p=0.95,
+        n=1
+    )
+    return response.choices[0].message.content
+
+if __name__ == "__main__":
+    out = asyncio.run(generate(SYSTEM_PROMPT, USER_PROMPT))
+    print(out)
+`;
+  pyCode.textContent = PY;
+}
+
+/* 工具函数 */
+function parseLinesKV(text){
+  const lines = (text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  return lines.map(l=>{
+    const [name, code, prompt] = l.split("|").map(s=> (s||"").trim());
+    return {name, code, prompt};
+  });
+}
+function splitTokens(s){ return (s||"").split(/[,，]\s*/).map(t=>t.trim()).filter(Boolean) }
+function between(text, head, tail){
+  const i = text.indexOf(head);
+  if(i<0) return '';
+  const j = text.indexOf(tail, i+head.length);
+  if(j<0) return '';
+  return text.slice(i+head.length, j);
+}
+function slugify(s){ return (s||'').normalize('NFKD').replace(/[^\w]+/g,'-').replace(/-+/g,'-').replace(/(^-|-$)/g,'').toLowerCase(); }
+function toast(msg){
+  const d = document.createElement('div');
+  d.textContent = msg;
+  d.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);background:rgba(20,30,40,.9);color:#e9f2ff;border:1px solid rgba(255,255,255,.1);padding:10px 14px;border-radius:12px;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,.4);';
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(), 1500);
+}
+
+/* 预览 */
+runPreview.addEventListener('click', async ()=>{
+  preview.textContent = '生成中…';
+  const use = useOnline.value.startsWith('是');
+  if(use){
+    try{
+      const content = await runOnline(pyCode.textContent);
+      preview.textContent = content || '（无返回，可能被CORS拦截或鉴权失败）';
+    }catch(e){
+      preview.textContent = '在线调用失败：' + (e?.message||e);
+    }
+  }else{
+    const mock = buildMockPreview();
+    preview.textContent = mock;
+  }
+});
+clearPreview.addEventListener('click', ()=> preview.textContent='');
+
+async function runOnline(pyCodeText){
+  const {temp} = updateKV();
+  const sys = between(pyCodeText, 'SYSTEM_PROMPT = """', '"""');
+  const user = between(pyCodeText, 'USER_PROMPT = r"""', '"""');
+  const ep = endpoint.value.trim();
+  const mdl = model.value.trim();
+  const key = apikey.value.trim();
+  if(!ep || !mdl || !key) throw new Error('请填写 Endpoint/Model/API Key');
+  const body = {
+    model: mdl,
+    messages: [
+      {role:'system', content: sys},
+      {role:'user', content: user}
+    ],
+    temperature: temp,
+    top_p: 0.95,
+    n: 1
+  };
+  const r = await fetch(ep, {
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'Authorization':'Bearer ' + key
+    },
+    body: JSON.stringify(body)
+  });
+  if(!r.ok){
+    const t = await r.text();
+    throw new Error(`HTTP ${r.status}: ${t}`);
+  }
+  const j = await r.json();
+  const txt = j?.choices?.[0]?.message?.content || JSON.stringify(j, null, 2);
+  return txt;
+}
+
+function buildMockPreview(){
+  const {v,c,temp,struct,cre} = updateKV();
+  const g = genre.value, p = platform.value, l = lengthSel.value;
+  const ref = references.value || '（无）';
+  const cul = culture.value || '（无）';
+  const media = mediaType.value;
+  const res = resolution.value || '（未设定）';
+  const cc = parseLinesKV(charCards.value);
+  const sa = parseLinesKV(sceneAnchors.value);
+  const st = splitTokens(styleTokens.value);
+  const ng = splitTokens(negTokens.value);
+  const name = CURRENT.name;
+  const schema = defaultSchema(CURRENT);
+
+  const mockJson = {
+    ...schema,
+    generatedAt: new Date().toISOString(),
+    inputSummary: `类型:${g}, 平台:${p}, 篇幅:${l}, 参考:${ref}, 文化:${cul}, 媒介:${media}, 分辨率:${res}`,
+    promptTemplate:{
+      positive: `{{SCENE_ANCHOR}}, {{CHAR_LOCK}}, ${st.slice(0,8).join(', ')}, cinematic composition, ${media==='视频'?'motion-consistent':''}`,
+      negative: ng.join(', '),
+      note: "仅允许每镜微调一个词；seed/相机/角色代号/场景代号保持不变。"
+    },
+    consistency:{
+      characters: cc, scenes: sa, seedStrategy: "hash(角色|场景|镜头号)",
+      cameraLock: "35mm f/2.8, eye-level, fixed track"
+    },
+    extendedDeliverables: schema.deliverables.map(d => `${d}: 示例内容，含参数位与检查点。`),
+    checklistsResults: schema.checklists.map(ch => `${ch}: 通过，细节：一致性OK，逻辑链完整，钩子强度高。`),
+    examples:[
+      {shot:"SH001", scene: (sa[0]?.name||"场景A"), char:(cc[0]?.name||"角色A"), seed:"LOCKED", change:"仅替换一个形容词"},
+      {shot:"SH002", scene: (sa[1]?.name||"场景B"), char:(cc[1]?.name||"角色B"), seed:"LOCKED", change:"仅替换一个道具名"}
+    ]
+  };
+  return JSON.stringify(mockJson, null, 2);
+}
+
+/* 复制/下载 */
+copyBtn.addEventListener('click', ()=>{
+  navigator.clipboard.writeText(pyCode.textContent).then(()=>{
+    toast('已复制 Python 代码');
+  });
+});
+
+dlPyBtn.addEventListener('click', ()=>{
+  const blob = new Blob([pyCode.textContent], {type:'text/x-python;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slugify(CURRENT?.name||'prompt')}.py`;
+  a.click();
+});
+
+dlTxtBtn.addEventListener('click', ()=>{
+  // 导出适配SD的提示词模板（从预览模板或风格字段拼合）
+  const cc = parseLinesKV(charCards.value).map(o=> `${o.code}:${o.prompt}`).join(' ; ');
+  const sa = parseLinesKV(sceneAnchors.value).map(o=> `${o.code}:${o.prompt}`).join(' ; ');
+  const pos = `${sa} | ${cc} | ${styleTokens.value}`;
+  const neg = negTokens.value;
+  const tpl = [
+    `# Positive Prompt`,
+    pos,
+    ``,
+    `# Negative Prompt`,
+    neg,
+    ``,
+    `# Rule`,
+    `仅允许每镜微调一个词；seed/相机/角色代号/场景代号保持不变；镜头命名：${shotPrefix.value||'SH'}###`
+  ].join('\n');
+  const blob = new Blob([tpl], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slugify(CURRENT?.name||'sd-prompt')}.txt`;
+  a.click();
+});
+
+dlConsBtn.addEventListener('click', ()=>{
+  const data = {
+    shotPrefix: shotPrefix.value||"SH",
+    resolution: resolution.value||"",
+    fps: fps.value||"",
+    duration: duration.value||"",
+    character_lock: parseLinesKV(charCards.value),
+    scene_anchors: parseLinesKV(sceneAnchors.value),
+    style_tokens: splitTokens(styleTokens.value),
+    negative_tokens: splitTokens(negTokens.value),
+    rules:[
+      "每镜仅微调一个词",
+      "seed/相机参数/角色代号/场景代号锁定",
+      "命名规范：<项目>_<场号>_<镜头号>"
+    ]
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `consistency_profile.json`;
+  a.click();
+});
+
+dlLoraBtn.addEventListener('click', ()=>{
+  const cc = parseLinesKV(charCards.value);
+  const tokens = cc.map(o=> (o.code||'CHAR')).filter(Boolean).slice(0,3).join(' ');
+  const toml = `
+# kohya_ss LoRA 训练配置（模板）
+[general]
+project_name = "anime_lora_project"
+output_dir = "./output"
+logging_dir = "./logs"
+save_every_n_epochs = 1
+
+[dataset]
+train_data_dir = "./dataset/train"
+caption_extension = ".txt"
+shuffle_caption = true
+keep_tokens = 2
+
+[network]
+network_module = "networks.lora"
+network_dim = 16
+network_alpha = 8
+
+[train]
+resolution = "${(resolution.value||'768x1152').toLowerCase()}"
+learning_rate = 1e-4
+train_batch_size = 2
+max_train_epochs = 10
+mixed_precision = "bf16"
+optimizer_type = "AdamW8bit"
+clip_skip = 2
+prior_loss_weight = 1.0
+
+[sample]
+sample_prompts = [
+  "masterpiece, best quality, ${tokens}, ${styleTokens.value}",
+  "masterpiece, best quality, ${tokens}, ${styleTokens.value}, close-up portrait"
+]
+negative_prompt = "${negTokens.value}"
+
+[notes]
+# caption 建议：每张图含 角色代号/服装/场景/风格 4段信息；避免过度噪声词。
+`.trim();
+  const blob = new Blob([toml], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lora_config.toml`;
+  a.click();
+});
+</script>
+</body>
+</html>
